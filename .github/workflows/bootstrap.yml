@@ -1,0 +1,106 @@
+name: Initial product migration
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bootstrap.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: BerretW/ADM
+          ref: 'c75ba1c72f06a0b9ecd203967a377217de8fb6c7'
+          path: _source
+          persist-credentials: false
+      - name: Import pinned product sources and assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e 'appartus_world_tile' || { echo "Product already imported; refusing overwrite"; exit 1; }
+          git -C _source archive HEAD 'appartus_world_tile' tools/build_world_tile.py LICENSE .gitattributes .gitignore | tar -xf -
+          printf '\n/.workspace/\n/.adm-build-*/\n' >> .gitignore
+          printf '%s\n' 'c75ba1c72f06a0b9ecd203967a377217de8fb6c7' > ADM_REVISION
+          cat > README.md <<'PRODUCTREADME'
+          # ADM-WorldTile
+          
+          Terrain authoring and ADM terrain tile export.
+          
+          Product source and guide: [appartus_world_tile/](appartus_world_tile/README.md).
+          
+          The normative standard and reference SDK are maintained in [BerretW/ADM](https://github.com/BerretW/ADM). The immutable upstream commit is recorded in ADM_REVISION. The test workspace contains a disposable pinned upstream checkout overlaid with this product, not a second tracked contract.
+          
+          ## Work locally
+          
+          Run `python tools/prepare_workspace.py` from this repository, then use the product guide and build commands inside `.workspace`. Re-run preparation after editing (it replaces the disposable workspace). Edit only the source in this product repository, never .workspace. Update ADM_REVISION through a separate reviewed PR when adopting a new contract.
+          
+          Read AGENTS.md and CONTRIBUTING.md before changes.
+          
+          PRODUCTREADME
+          mkdir -p tools
+          cat > tools/prepare_workspace.py <<'PREPARE'
+          #!/usr/bin/env python3
+          """Build a disposable, pinned integration workspace for this product."""
+          from pathlib import Path
+          import re
+          import shutil
+          import subprocess
+          import tempfile
+          
+          ROOT = Path(__file__).resolve().parents[1]
+          PIN = (ROOT / "ADM_REVISION").read_text().strip()
+          PRODUCT = "appartus_world_tile"
+          EXTRA = ["tools/build_world_tile.py"]
+          TARGET = ROOT / ".workspace"
+          
+          def run(*args, cwd=None):
+              subprocess.run(args, cwd=cwd, check=True)
+          
+          def main():
+              if not re.fullmatch(r"[a-f0-9]{40}", PIN):
+                  raise SystemExit("ADM_REVISION must be a full Git commit SHA")
+              if TARGET.exists():
+                  if not (TARGET / ".adm-product-workspace").is_file():
+                      raise SystemExit("Refusing to overwrite an unmarked .workspace")
+                  shutil.rmtree(TARGET)
+              # Build in a temporary directory, then rename only a successful checkout.
+              with tempfile.TemporaryDirectory(prefix=".adm-build-", dir=ROOT) as temp:
+                  work = Path(temp) / "workspace"
+                  run("git", "init", str(work))
+                  run("git", "fetch", "--depth=1", "https://github.com/BerretW/ADM.git", PIN, cwd=work)
+                  run("git", "checkout", "--detach", "FETCH_HEAD", cwd=work)
+                  product = work / PRODUCT
+                  if product.exists():
+                      shutil.rmtree(product)
+                  shutil.copytree(ROOT / PRODUCT, product, ignore=shutil.ignore_patterns(
+                      "node_modules", ".venv", "__pycache__", "*.pyc", ".git", "dist", "build"))
+                  for path in EXTRA:
+                      dest = work / path
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(ROOT / path, dest)
+                  (work / ".adm-product-workspace").write_text(PIN + "\n")
+                  work.rename(TARGET)
+              print("Prepared", TARGET)
+          
+          if __name__ == "__main__":
+              main()
+          
+          PREPARE
+          cp _source/AGENTS.md AGENTS.md
+          cp _source/CLAUDE.md CLAUDE.md
+          cp _source/CONTRIBUTING.md CONTRIBUTING.md
+          cp _source/ARCHITECTURE.md ARCHITECTURE.md
+          cp _source/.github/copilot-instructions.md .github/copilot-instructions.md
+          cp _source/.github/PULL_REQUEST_TEMPLATE.md .github/PULL_REQUEST_TEMPLATE.md
+          mkdir -p .github/ISSUE_TEMPLATE
+          cp _source/.github/ISSUE_TEMPLATE/task.md .github/ISSUE_TEMPLATE/task.md
+          printf '* @BerretW\n' > .github/CODEOWNERS
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f 'appartus_world_tile' tools/build_world_tile.py LICENSE .gitattributes .gitignore ADM_REVISION README.md tools/prepare_workspace.py AGENTS.md CLAUDE.md CONTRIBUTING.md ARCHITECTURE.md .github/CODEOWNERS .github/copilot-instructions.md .github/PULL_REQUEST_TEMPLATE.md .github/ISSUE_TEMPLATE/task.md
+          git commit -m 'Import ADM-WorldTile from ADM c75ba1c72f06a0b9ecd203967a377217de8fb6c7'
+          git push origin HEAD:main
