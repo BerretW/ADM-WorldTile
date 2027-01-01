@@ -696,7 +696,9 @@ def _collision_file_path(build_dir: str, relative_path: str) -> str:
             or ntpath.isabs(relative_path) or ntpath.splitdrive(relative_path)[0]):
         raise ValueError("Collision mesh path must be relative to the build directory")
     root = os.path.realpath(build_dir)
-    target = os.path.realpath(os.path.join(root, relative_path))
+    # Manifests may be written on Windows and read on Linux.
+    portable_path = relative_path.replace("\\", os.sep).replace("/", os.sep)
+    target = os.path.realpath(os.path.join(root, portable_path))
     try:
         common = os.path.commonpath((root, target))
     except ValueError as exc:
