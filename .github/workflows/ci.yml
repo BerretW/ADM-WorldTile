@@ -20,9 +20,9 @@ jobs:
       - run: python tools/prepare_workspace.py
       - name: Install World Tile dependencies
         run: |
-          python -m pip install -e .workspace/appartus_world_tile pyvista zstandard
+          python -m pip install -e ".workspace/appartus_world_tile[gui]" zstandard
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth libgl1
+          sudo apt-get install -y xvfb xauth libgl1 libegl1 libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0
       - name: Test terrain generation and ADM export
         working-directory: .workspace/appartus_world_tile
         run: xvfb-run -a python -m unittest tests.test_pipeline tests.test_export tests.test_material_set_import tests.test_terrain_setup -v
