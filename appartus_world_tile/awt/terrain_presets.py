@@ -31,7 +31,10 @@ def preset_key(name: str) -> str:
 
 def _inside(root: str, path: str) -> bool:
     try:
-        return os.path.commonpath((os.path.realpath(root), os.path.realpath(path))) == os.path.realpath(root)
+        # Interpret both portable path separators before applying containment.
+        root = os.path.realpath(root)
+        path = os.path.realpath(path.replace("\\", os.sep))
+        return os.path.commonpath((root, path)) == root
     except ValueError:
         return False
 
