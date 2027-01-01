@@ -37,6 +37,7 @@ def main():
             dest = work / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / path, dest)
+        run("git", "add", "-f", PRODUCT, *EXTRA, cwd=work)
         (work / ".adm-product-workspace").write_text(PIN + "\n")
         work.rename(TARGET)
     print("Prepared", TARGET)

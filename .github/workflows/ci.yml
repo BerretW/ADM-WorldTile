@@ -1,0 +1,28 @@
+name: Product CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  worldtile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - run: python tools/prepare_workspace.py
+      - name: Install World Tile dependencies
+        run: python -m pip install -e .workspace/appartus_world_tile
+      - name: Test terrain generation and ADM export
+        working-directory: .workspace/appartus_world_tile
+        run: python -m unittest tests.test_pipeline tests.test_export tests.test_material_set_import tests.test_terrain_setup -v
+      - name: Build standalone archive
+        working-directory: .workspace
+        run: python tools/build_world_tile.py dist/worldtile.zip
